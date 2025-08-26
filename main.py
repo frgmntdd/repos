@@ -19,13 +19,11 @@ user_chats = {}
 # Рекомендуется хранить его в переменной окружения для безопасности
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") 
 if not GEMINI_API_KEY:
-    # Если переменная окружения не найдена, вставьте ключ сюда (менее безопасно)
     GEMINI_API_KEY = "AIzaSyDqHmTuToJGJKsg63-s7sG1bGEsIKweDqw" 
 
 # Укажите токен вашего Telegram-бота
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 if not TELEGRAM_BOT_TOKEN:
-    # Если переменная окружения не найдена, вставьте токен сюда (менее безопасно)
     TELEGRAM_BOT_TOKEN = "8216528525:AAFbp-RMDiZ4Z34_v_QnOB9dOvQGX2zDhio"
 
 # Выбор модели Gemini. Можно изменить на "gemini-2.5-flash" для более быстрых ответов
@@ -50,19 +48,20 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         # Получаем или создаем сессию чата для пользователя
         if user_id not in user_chats:
-            # Инициализируем клиент Gemini
             client = genai.Client(api_key=GEMINI_API_KEY)
-            # Создаем новый объект чата с выбранной моделью и настройками
+            # <--- ИЗМЕНЕНИЕ 1: Убрали 'generation_config' отсюда
             chat = client.chats.create(
-                model=GEMINI_MODEL,
-                generation_config=generation_config
+                model=GEMINI_MODEL
             )
             user_chats[user_id] = chat
         
         chat = user_chats[user_id]
 
-        # Отправляем сообщение пользователя в Gemini и получаем ответ
-        response = chat.send_message(user_message)
+        # <--- ИЗМЕНЕНИЕ 2: Добавили 'generation_config' сюда, при отправке сообщения
+        response = chat.send_message(
+            user_message,
+            generation_config=generation_config
+        )
 
         # Отправляем ответ от Gemini пользователю в Telegram
         await update.message.reply_text(response.text)
@@ -74,19 +73,12 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
 if __name__ == '__main__':
-    # Проверяем, что токены заданы
     if GEMINI_API_KEY == "YOUR_GEMINI_API_KEY" or TELEGRAM_BOT_TOKEN == "YOUR_TELEGRAM_BOT_TOKEN":
         print("Пожалуйста, укажите ваши API ключи в коде или через переменные окружения.")
     else:
-        # Создаем приложение бота
         application = ApplicationBuilder().token(TELEGRAM_BOT_TOKEN).build()
-        
-        # Создаем обработчик для всех текстовых сообщений
         message_handler = MessageHandler(filters.TEXT & (~filters.COMMAND), handle_message)
-        
-        # Регистрируем обработчик в приложении
         application.add_handler(message_handler)
         
-        # Запускаем бота
         print("Бот запущен и готов к работе!")
         application.run_polling()
